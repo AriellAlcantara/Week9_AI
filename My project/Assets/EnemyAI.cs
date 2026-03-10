@@ -1,168 +1,204 @@
-using NUnit.Framework;
-using System;
-using System.Collections.Generic;
-using System.Runtime.CompilerServices;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.AI;
-using static UnityEngine.GraphicsBuffer;
+using System;
+using System.Collections.Generic;
 
-public class EnemyAI : MonoBehaviour
+/// <summary>
+/// Simple Behavior Tree + NavMesh AI.
+/// Priority:
+/// 1) Chase target
+/// 2) Patrol waypoints
+/// 3) Idle
+/// </summary>
+[RequireComponent(typeof(NavMeshAgent))]
+public class SimpleBTNavMeshAI : MonoBehaviour
 {
-    public Transform target; //Player/Targets
+    [Header("References")]
+    public Transform target;
     public Transform[] patrolPoints;
 
-    public float detectionRange;
-    public float loseRange;
+    [Header("Detection")]
+    public float detectionRange = 10f;
+    public float loseRange = 14f;
 
-    public float waypointTolerance; //how close is "arrived"
-    public float idleAtWaypointSeconds; //break between patrols
+    [Header("Patrol")]
+    public float waypointTolerance = 1.0f;
+    public float idleAtWaypointSeconds = 1.0f;
 
     private NavMeshAgent agent;
 
-    //Behavioral tree basic types
-    private enum NodeStates { Success,Failure,Running }
-   //Success node completed its job successful
-   //the condition was true OR
-   //action was Finished
-   //Failure
-   //The action can't be executed
-   //The node is still in progress
-   //Moving, waiting, Charging
+    private enum NodeState { Success, Failure, Running }
+
     private abstract class Node
     {
-        public abstract NodeStates Tick();
+        public abstract NodeState Tick();
     }
 
-
+    // Tries children in order until one succeeds or is still running
     private class Selector : Node
     {
         private readonly List<Node> children;
         public Selector(List<Node> children) => this.children = children;
-        public override NodeStates Tick()
+
+        public override NodeState Tick()
         {
-            foreach (var child in children) //loop throguh each child in order
+            foreach (var child in children)
             {
                 var state = child.Tick();
-                if (state == NodeStates.Success) return NodeStates.Success;
-                if (state == NodeStates.Running) return NodeStates.Running;
+                if (state == NodeState.Success) return NodeState.Success;
+                if (state == NodeState.Running) return NodeState.Running;
             }
-            return NodeStates.Failure;
+            return NodeState.Failure;
         }
     }
 
+    // Runs children in order; fails if any step fails
     private class Sequence : Node
     {
         private readonly List<Node> children;
         public Sequence(List<Node> children) => this.children = children;
-        public override NodeStates Tick()
+
+        public override NodeState Tick()
         {
-            foreach (var child in children) //loop throguh each child in order
+            foreach (var child in children)
             {
                 var state = child.Tick();
-                if (state == NodeStates.Failure) return NodeStates.Failure;
-                if (state == NodeStates.Running) return NodeStates.Running;
+                if (state == NodeState.Failure) return NodeState.Failure;
+                if (state == NodeState.Running) return NodeState.Running;
             }
-            return NodeStates.Success;
+            return NodeState.Success;
         }
     }
 
+    // Wraps a method as a behavior tree leaf node
     private class ActionNode : Node
     {
-        private readonly Func<Node> action;
-        public ActionNode(Func<Node> action) => this.action = action;
-        public override NodeStates Tick() => action();
+        private readonly Func<NodeState> action;
+        public ActionNode(Func<NodeState> action) => this.action = action;
+        public override NodeState Tick() => action();
     }
 
-    //AI STATE VARIABLE
     private bool isChasing;
-    private int PatrolIndex;
+    private int patrolIndex;
     private float idleTimer;
 
-    //root Behaviour tree node
-    private Node root; //the top of the node of behaviour trees
+    private Node root;
 
     private void Awake()
     {
         agent = GetComponent<NavMeshAgent>();
     }
 
-        //build a small behavioural tree:
-        //Root Selector
-        // - Chase Sequence (If detected -> Chase)
-        // - Patrol Sequence (If has patrol points -> patrol)
-        //Idle
-
+    private void Start()
+    {
+        // Root: Chase -> Patrol -> Idle
         var chaseSequence = new Sequence(new List<Node>
         {
             new ActionNode(IsTargetDetected),
-            new ActionNode(ChaseTarget),
+            new ActionNode(ChaseTarget)
         });
 
         var patrolSequence = new Sequence(new List<Node>
         {
-            new ActionNode(HaspatrolPoints),
-            new ActionNode(Patrol),
+            new ActionNode(HasPatrolPoints),
+            new ActionNode(Patrol)
         });
 
         var idleAction = new ActionNode(Idle);
 
         root = new Selector(new List<Node>
-        
+        {
             chaseSequence,
             patrolSequence,
             idleAction
-        );
+        });
+    }
 
-        private void Update()
+    private void Update()
+    {
+        root.Tick();
+    }
+
+    // Starts chase when inside detectionRange, keeps chasing until beyond loseRange
+    private NodeState IsTargetDetected()
+    {
+        if (target == null) return NodeState.Failure;
+
+        float d = Vector3.Distance(transform.position, target.position);
+
+        if (!isChasing)
         {
-            root.Tick(); //run the behaviour tree/ decision
-        }
-
-        private NodeStates IsTargetDetected()
-        {
-            if (target == null) return NodeStates.Failure;
-            float d = Vector3.Distance(transform.position, target.position);
-
-            if (!Chasing)
+            if (d <= detectionRange)
             {
-                if (d <= detectionRange)
-                {
-                    isChasing = true;
-                    return NodeStates.Success;
-                }
-                return NodeStates.Failure;
+                isChasing = true;
+                return NodeState.Success;
             }
-            else {
-                if (d <= loseRange) return NodeStates.Success; ;
-                isChasing = false;
-                return NodeStates.Failure;
-            }
+            return NodeState.Failure;
         }
-        private NodeStates ChaseTargets()
+        else
         {
-        if (target == null) return NodeStates.Failure;
+            if (d <= loseRange) return NodeState.Success;
+
+            isChasing = false;
+            return NodeState.Failure;
+        }
+    }
+
+    private NodeState ChaseTarget()
+    {
+        if (target == null) return NodeState.Failure;
+
         agent.isStopped = false;
-        agent.SetDestination(TargetJoint2D.position);
-        return NodeStates.Running
-        }
+        agent.SetDestination(target.position);
+        return NodeState.Running;
+    }
 
-        private NodeStates HaspatrolPoints()
+    private NodeState HasPatrolPoints()
+    {
+        if (patrolPoints == null || patrolPoints.Length == 0) return NodeState.Failure;
+        return NodeState.Success;
+    }
+
+    // Moves through patrol points and pauses briefly at each one
+    private NodeState Patrol()
+    {
+        if (isChasing) return NodeState.Failure;
+
+        Transform current = patrolPoints[patrolIndex];
+        if (current == null) return NodeState.Failure;
+
+        if (idleTimer > 0f)
         {
-            if (patrolPoints == null) || HaspatrolPoints().Length == 0) return NodeStates.Failure;
-            return NodeStates.Success
-        }
-
-        private NodeStates Patrol()
-        {
-            if (isChasing) return NodeStates.Failure;
-            Transform current = HaspatrolPoints[PatrolIndex];
-            if (current == null) return NodeStates.Failure;
-
-            if(idleTimer > 0f) {
             agent.isStopped = true;
             idleTimer -= Time.deltaTime;
-            return NodeStates.Running
-            }
+            return NodeState.Running;
         }
+
+        agent.isStopped = false;
+        agent.SetDestination(current.position);
+
+        if (!agent.pathPending && agent.remainingDistance <= waypointTolerance)
+        {
+            idleTimer = idleAtWaypointSeconds;
+            patrolIndex = (patrolIndex + 1) % patrolPoints.Length;
+        }
+
+        return NodeState.Running;
+    }
+
+    private NodeState Idle()
+    {
+        agent.isStopped = true;
+        return NodeState.Running;
+    }
+
+    // Visualize detection and lose ranges in the Scene view
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(transform.position, detectionRange);
+
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(transform.position, loseRange);
+    }
 }

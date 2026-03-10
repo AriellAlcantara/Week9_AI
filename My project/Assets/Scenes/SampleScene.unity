@@ -561,6 +561,60 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &829850924 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8651640535435439923, guid: aa4c022454a8940449d4fae7088dc721, type: 3}
+  m_PrefabInstance: {fileID: 7589459409047823007}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &829850925
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 829850924}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 038d0aee368a8f146b49c378cd622332, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  target: {fileID: 1080388578}
+  patrolPoints:
+  - {fileID: 2085083061}
+  - {fileID: 992829906}
+  - {fileID: 1062198167}
+  - {fileID: 460647754}
+  - {fileID: 222907548}
+  - {fileID: 1870488441}
+  - {fileID: 1527771659}
+  - {fileID: 317754226}
+  - {fileID: 1819399400}
+  detectionRange: 10
+  loseRange: 14
+  waypointTolerance: 1
+  idleAtWaypointSeconds: 1
+--- !u!195 &829850926
+NavMeshAgent:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 829850924}
+  m_Enabled: 1
+  m_AgentTypeID: 0
+  m_Radius: 0.5
+  m_Speed: 3.5
+  m_Acceleration: 8
+  avoidancePriority: 50
+  m_AngularSpeed: 120
+  m_StoppingDistance: 0
+  m_AutoTraverseOffMeshLink: 1
+  m_AutoBraking: 1
+  m_AutoRepath: 1
+  m_Height: 2
+  m_BaseOffset: 1
+  m_WalkableMask: 4294967295
+  m_ObstacleAvoidanceType: 4
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -1124,7 +1178,13 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8651640535435439923, guid: aa4c022454a8940449d4fae7088dc721, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 829850926}
+    - targetCorrespondingSourceObject: {fileID: 8651640535435439923, guid: aa4c022454a8940449d4fae7088dc721, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 829850925}
   m_SourcePrefab: {fileID: 100100000, guid: aa4c022454a8940449d4fae7088dc721, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
